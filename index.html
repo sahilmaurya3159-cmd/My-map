@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Muzaffarpur Live Map</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.css" />
+
+    <style>
+        /* CSS Section */
+        body, html { margin: 0; padding: 0; height: 100%; overflow: hidden; font-family: sans-serif; }
+        #map { height: 100%; width: 100%; }
+
+        .ui-panel {
+            position: fixed;
+            bottom: 0; left: 0; right: 0;
+            background: white;
+            z-index: 1000;
+            padding: 15px;
+            border-top: 1px solid #ccc;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+            border-radius: 20px 20px 0 0;
+        }
+
+        #status { font-size: 12px; color: #555; margin-bottom: 10px; text-align: center; font-weight: bold; }
+
+        .button-row { display: flex; gap: 10px; margin-top: 10px; }
+        button { flex: 1; padding: 12px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 14px; }
+        .btn-go { background: #27ae60; color: white; }
+        .btn-locate { background: #eeeeee; color: #333; }
+
+        /* Search Bar Adjustments */
+        .leaflet-control-geocoder { width: 100% !important; margin: 0 !important; box-shadow: none !important; border: 1px solid #ddd; border-radius: 8px; }
+        .leaflet-control-geocoder-form input { width: 100% !important; padding: 10px; font-size: 16px; border-radius: 8px; border: none; outline: none; }
+    </style>
+</head>
+<body>
+
+    <div id="map"></div>
+
+    <div class="ui-panel">
+        <div id="status">📡 Waiting for GPS...</div>
+        <div id="search-container"></div>
+        <div class="button-row">
+            <button class="btn-go" onclick="startNavigation()">🚀 Start Route</button>
+            <button class="btn-locate" onclick="reCenter()">📍 Center Me</button>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js"></script>
+    <script src="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.js"></script>
+
+    <script>
+        // 1. Initialize Map centered on Muzaffarpur
+        var map = L.map('map').setView([26.12, 85.38], 14);
+        var userMarker, userCircle, routingControl, destinationLatLng;
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap'
+        }).addTo(map);
+
+        // 2. Setup Search Bar
+        var geocoder = L.Control.geocoder({
+            defaultMarkGeocode: false,
+            placeholder: "Search destination in Muzaffarpur..."
+        })
+        .on('markgeocode', function(e) {
+            destinationLatLng = e.geocode.center;
+            L.marker(destinationLatLng).addTo(map).bindPopup(e.geocode.name).openPopup();
+            map.flyTo(destinationLatLng, 16);
+        })
+        .addTo(map);
+
+        // 3. Real-Time Tracking
+        map.locate({ watch: true, enableHighAccuracy: true });
+
+        map.on('locationfound', function(e) {
+            document.getElementById('status').innerText = "📍 GPS Active (Accuracy: " + Math.round(e.accuracy) + "m)";
+            
+            if (userMarker) {
+                userMarker.setLatLng(e.latlng);
+                userCircle.setLatLng(e.latlng).setRadius(e.accuracy);
+            } else {
+                userMarker = L.marker(e.latlng).addTo(map).bindPopup("You are here").openPopup();
+                userCircle = L.circle(e.latlng, e.accuracy).addTo(map);
+                map.setView(e.latlng, 16);
+            }
+        });
+
+        map.on('locationerror', function(e) {
+            document.getElementById('status').innerText = "❌ GPS Error: Use HTTPS/Allow Location";
+        });
+
+        // 4. Navigation Logic
+        function startNavigation() {
+            if (!userMarker || !destinationLatLng) {
+                alert("Please search for a place first!");
+                return;
+            }
+
+            if (routingControl) { map.removeControl(routingControl); }
+
+            routingControl = L.Routing.control({
+                waypoints: [ userMarker.getLatLng(), destinationLatLng ],
+                routeWhileDragging: false,
+                addWaypoints: false,
+                createMarker: function() { return null; } // Don't add extra markers
+            }).addTo(map);
+        }
+
+        function reCenter() {
+            if (userMarker) map.flyTo(userMarker.getLatLng(), 17);
+        }
+    </script>
+</body>
+</html>
